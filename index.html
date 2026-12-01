@@ -316,6 +316,12 @@
           { nombre: "Deimos", dist: 6.2, periodo: 1.263, diametro: 12, color: "#b3a493",
             texto: "Una de las lunas más pequeñas conocidas. Probablemente es un asteroide capturado." }
         ] },
+      // Planeta enano: está dentro del cinturón de asteroides (órbita casi circular, e = 0,08)
+      { nombre: "Ceres", enano: true, color: "#9c958c", radio: 1.3, ua: 2.767, periodo: 1680.5, l0: 153.6,
+        inc: 10.59, nodo: 80.3, eje: 4.0, rotacion: 0.378,
+        diametro: 940, lunasConocidas: 0, dia: "9 h 4 min",
+        texto: "El objeto más grande del cinturón de asteroides y el planeta enano más cercano al Sol. Tiene manchas muy brillantes en el cráter Occator: son sales que salieron de agua salada bajo el suelo. La sonda Dawn lo visitó en 2015.",
+        lunas: [] },
       { nombre: "Júpiter", color: "#d9a066", radio: 10, ua: 5.203, periodo: 4332.6, l0: 34.40,
         inc: 1.30, nodo: 100.46, eje: 3.13, rotacion: 0.4135,
         atmosfera: { color: 0xffe0b8, grosor: 1.025, fuerza: 0.6 },
@@ -447,7 +453,7 @@
     const T_REFERENCIA = (Date.UTC(2026, 10, 25) - J2000) / DIA_MS;
 
     PLANETAS.forEach(function (p, i) {
-      p.tipo = "Planeta"; p.r = escalaDistancia(p.ua); p.giro = 0;
+      p.tipo = p.enano ? "Planeta enano" : "Planeta"; p.r = escalaDistancia(p.ua); p.giro = 0;
       p.lunaMasLejana = p.lunas.reduce(function (m, l) { return Math.max(m, l.dist * (1 + (l.excentricidad || 0))); }, 0);
       p.lunas.forEach(function (l, j) {
         l.tipo = "Luna de " + p.nombre; l.padre = p;
@@ -772,6 +778,16 @@
         return function (x, y, z, o) {
           roca(x, y, z, o);
           brillo(o, 1 - suave(0.0, 0.25, fbm(r, x * 1.5, y * 1.5, z * 1.5, 4)) * 0.45);   // mares lunares
+        };
+      })() },
+      Ceres: { ancho: 512, relieve: true, fn: (function () {
+        const roca = rocoso([128, 122, 114], 701, 180, 0.18, 0.2);
+        const occator = new THREE.Vector3(0.6, 0.35, 0.72).normalize();   // dónde está el cráter Occator
+        return function (x, y, z, o) {
+          roca(x, y, z, o);
+          const d = 1 - (x * occator.x + y * occator.y + z * occator.z);    // 0 justo en el centro del cráter
+          mezclaCon(o, [245, 245, 238], suave(0.0016, 0.0004, d));          // mancha de sal brillante
+          mezclaCon(o, [210, 208, 200], suave(0.006, 0.003, d) * 0.5);      // halo más suave alrededor
         };
       })() },
       Fobos: { ancho: 256, relieve: true, fn: rocoso([118, 104, 94], 111, 60, 0.3, 0.35) },
@@ -1852,7 +1868,7 @@
         if (a.tipoOrbita === "sol" || a.tipoOrbita === "escape")
           filas.push(["Distancia actual al Sol", '<span id="distViva">-</span>'], ["Su señal tarda en llegar", '<span id="luzViva">-</span>']);
       }
-      else if (a.tipo === "Planeta") filas = [
+      else if (a.tipo === "Planeta" || a.enano) filas = [
         ["Distancia media al Sol", num(a.ua, 3) + " UA (" + num(a.ua * UA_KM / 1e6) + " M km)"],
         ["Año (vuelta al Sol)", duracion(a.periodo)],
         ["Día (giro sobre sí)", a.dia],

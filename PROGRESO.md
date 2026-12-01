@@ -102,17 +102,27 @@ Las naves están en el array `SATELITES` y sus modelos 3D en `MODELOS` (hechos c
 ### ⏳ Pendiente
 - [ ] **Confirmar en grupo** el cambio de idea y los roles.
 - [ ] **Probar `index.html`** en el navegador del PC y en el móvil.
-- [ ] **Subir los cambios a GitHub** (`git add .`, `git commit`, `git push`).
+- [x] **Subir los cambios a GitHub** (`git add .`, `git commit`, `git push`).
 - [ ] **Crear o actualizar el tablero en Notion**: Importar → CSV (`kanban-notion.csv`) → vista Tablero → Agrupar por "Estado".
 - [ ] **Añadir colaboradores** en GitHub (Settings → Collaborators): Jose Luis, Rafael y Pablo.
 - [ ] Los demás hacen `git clone https://github.com/Apiii57/notas-dam.git`.
+
+## Estado del Día 3 (01/12/2026)
+
+### ✅ Hecho
+- Daily Scrum preparado (guion de 1 min por persona).
+- **Micro-fase: Ceres** (planeta enano del cinturón de asteroides). Cambios en `index.html`:
+  - Una entrada nueva en `PLANETAS` (entre Marte y Júpiter) con `enano: true` y datos reales.
+  - Su textura en `DISENOS.Ceres`: roca con cráteres y la mancha brillante de sal del cráter Occator.
+  - La ficha pone "Planeta enano" en vez de "Planeta".
+  - Probado en Chrome: sin errores en la consola, se ve dentro del cinturón y la ficha sale bien. Enlace directo: `index.html#Ceres`.
 
 ---
 
 ## Siguientes tareas (por prioridad)
 
 1. **Probar en el móvil** y corregir lo que se vea mal.
-2. **Planetas enanos**: Plutón (con Caronte) y Ceres.
+2. **Planetas enanos**: ~~Ceres~~ ✅ · falta Plutón (con Caronte). Plutón tiene la órbita bastante elíptica (e = 0,25) e inclinada 17°, así que habrá que moverlo con la ecuación de Kepler, como los cometas.
 3. **Modo escala real**: un botón para ver las distancias reales y darse cuenta de lo vacío que está el espacio.
 4. **Versión sin internet**: guardar Three.js dentro de la carpeta para que funcione sin conexión.
 
