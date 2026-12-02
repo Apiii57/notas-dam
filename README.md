@@ -27,7 +27,7 @@ Todos somos Devs: pedimos código a la IA y lo probamos.
 ## Qué tiene la app
 
 - **3D real** con Three.js: se puede girar la cámara alrededor de cualquier astro, y la cámara viaja hasta él y lo sigue.
-- **Diseños de los planetas**: la Tierra y la Luna usan fotos reales de satélite (con nubes, océanos que brillan y luces de las ciudades en la cara de noche). El resto se dibuja por código con ruido procedural: las bandas y la Gran Mancha Roja de Júpiter, los casquetes y el cañón de Marte, las nubes de Venus, los cráteres de Mercurio y de las lunas, los volcanes de Ío, las grietas de Europa, las dos caras de Jápeto…
+- **Diseños de los planetas**: la Tierra y la Luna usan fotos reales de satélite (con nubes, océanos que brillan y luces de las ciudades en la cara de noche). Mercurio, Marte, Júpiter, Saturno, Urano y Neptuno usan mapas reales hechos con fotos de las sondas de la NASA (texturas de Solar System Scope, CC BY 4.0); en Mercurio y Marte la foto también da el relieve. Venus, Ceres y las lunas se dibujan por código con ruido procedural: las nubes de Venus, la sal de Occator en Ceres, los cráteres de las lunas, los volcanes de Ío, las grietas de Europa, las dos caras de Jápeto… Si las fotos no cargan (sin internet), cada planeta vuelve a su dibujo por código.
 - **Sol animado** (shader con plasma, granulación y manchas solares) con efecto de brillo (bloom).
 - **Atmósferas** que brillan en el borde, y **anillos de Saturno** con la sombra del planeta encima.
 - **Ejes inclinados** reales: Urano gira tumbado y sus lunas y anillos están en vertical; Venus gira al revés.

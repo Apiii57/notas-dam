@@ -44,6 +44,9 @@ Una página que muestra el Sol, los 8 planetas girando con sus periodos reales, 
 | `kanban.html` | Tablero Kanban en HTML (plan B, solo guarda en el navegador de quien lo usa). |
 | `kanban-notion.csv` | Tareas para importar en Notion y crear el tablero Kanban. |
 | `README.md` | Presentación del proyecto y reglas de Git. |
+| `Presentacion.html` | Presentación para clase (combinada con la versión visual de Graciano). Todas las imágenes van dentro. |
+| `Documento del proyecto.pdf` | Documento del proyecto (14 páginas, con los planetas realistas). |
+| `DIARIO.md` | Diario de cada sesión: qué hicimos, qué nos frenó y qué mejoramos. |
 | `PROGRESO.md` | Este archivo: dónde estamos y qué toca. |
 
 ## Cómo está hecho `index.html` (para explicarlo en clase)
@@ -88,7 +91,7 @@ Las naves están en el array `SATELITES` y sus modelos 3D en `MODELOS` (hechos c
   - Zoom con la rueda o pellizcando, arrastrar para moverse, clic en un astro para seguirlo y ver su ficha.
 - README, Kanban (`kanban.html`) y CSV de Notion actualizados con las tareas nuevas.
 - **Versión 3D profesional** con Three.js:
-  - Tierra y Luna con fotos reales (nubes, brillo del océano, luces nocturnas); resto de planetas y lunas con texturas procedurales detalladas.
+  - Tierra y Luna con fotos reales (nubes, brillo del océano, luces nocturnas); resto de planetas y lunas con texturas procedurales detalladas (desde el Día 4, casi todos los planetas usan fotos reales).
   - Sol animado con bloom, atmósferas, anillos de Saturno con sombra, anillos de Urano, ejes inclinados reales.
   - Colas de cometa con partículas, cinturón de asteroides, estrellas y Vía Láctea.
   - Cámara que viaja al astro, lo sigue y se coloca en su lado iluminado. Enlaces directos tipo `index.html#Saturno`.
@@ -103,7 +106,7 @@ Las naves están en el array `SATELITES` y sus modelos 3D en `MODELOS` (hechos c
 - [ ] **Confirmar en grupo** el cambio de idea y los roles.
 - [ ] **Probar `index.html`** en el navegador del PC y en el móvil.
 - [x] **Subir los cambios a GitHub** (`git add .`, `git commit`, `git push`).
-- [ ] **Crear o actualizar el tablero en Notion**: Importar → CSV (`kanban-notion.csv`) → vista Tablero → Agrupar por "Estado".
+- [x] ~~Crear el tablero en Notion~~: no hace falta (02/12/2026). El tablero del equipo es `kanban.html`.
 - [ ] **Añadir colaboradores** en GitHub (Settings → Collaborators): Jose Luis, Rafael y Pablo.
 - [ ] Los demás hacen `git clone https://github.com/Apiii57/notas-dam.git`.
 
@@ -116,6 +119,27 @@ Las naves están en el array `SATELITES` y sus modelos 3D en `MODELOS` (hechos c
   - Su textura en `DISENOS.Ceres`: roca con cráteres y la mancha brillante de sal del cráter Occator.
   - La ficha pone "Planeta enano" en vez de "Planeta".
   - Probado en Chrome: sin errores en la consola, se ve dentro del cinturón y la ficha sale bien. Enlace directo: `index.html#Ceres`.
+
+## Estado del Día 4 (02/12/2026)
+
+### ✅ Hecho
+- **Presentación** rediseñada: estilo de informe técnico, capturas reales de la app y grafo real de Git.
+- **Micro-fase: planetas más realistas**. Cambios en `index.html`:
+  - Mercurio, Marte, Júpiter, Saturno, Urano y Neptuno usan **mapas reales** (fotos de Messenger, Viking, Cassini y Voyager montadas por Solar System Scope, CC BY 4.0). Se cargan desde jsDelivr con un commit fijo (`TEXTURAS_PLANETAS` y `FOTOS_PLANETAS`, bloque 1).
+  - Nueva función `materialFoto` (bloque 6): en Mercurio y Marte la misma foto hace de relieve.
+  - Venus sigue dibujada por código (su mapa real es el suelo visto por radar, pero desde fuera solo se ven nubes) y ahora tiene un color crema más suave, como en las fotos reales.
+  - Si una foto no carga, se usa el dibujo por código de `DISENOS` (igual que con la Tierra).
+  - Probado en Edge: sin errores en la consola; capturas de los 7 planetas revisadas.
+- **Micro-fase: mejores diseños por código** (lo que no tiene foto). Cambios en `index.html`:
+  - Bloque 3: funciones nuevas `crearLineas` e `intensidadLineas` (grietas en arco sobre la esfera).
+  - Venus: nubes estiradas por el viento, con forma de "Y" tumbada, collar polar claro y vórtices en los polos.
+  - Ío: calderas de lava de distintos tamaños con halo oscuro, lava caliente en algunas, anillos rojos de los penachos (como Pele), escarcha blanquecina y polos pardos.
+  - Europa: grietas largas en arco (lineae), terreno caótico y la cara de atrás más rojiza.
+  - Ganímedes (zonas oscuras antiguas, surcos y cráteres con rayos), Calisto (cuenca Valhalla con anillos), Titán (dunas bajo la niebla y capucha polar) y Tritón (piel de melón y casquete rosado con vetas de géiseres).
+  - Bloque 5, brillo de las atmósferas: ahora es máximo sobre el borde del planeta y se apaga suave hacia fuera. Antes la capa se veía como un anillo con el borde cortado (sobre todo en Venus, Marte y Titán).
+  - Probado en Chrome (capturas de Venus, Marte, Tierra, Neptuno, Ío, Europa y Titán): sin errores en la consola.
+- **`Presentacion.html`**: la presentación anterior combinada con la de Graciano (portada con imagen, títulos en mayúsculas, fotos con esquinas cortadas y animaciones). Todas las imágenes van dentro del archivo.
+- **`Documento del proyecto.pdf` rehecho**: 14 páginas con índice, los 8 planetas y Ceres renderizados con sus mapas reales, las 6 lunas dibujadas por código, funcionalidades y bloques al día, y el diario con el Día 4.
 
 ---
 

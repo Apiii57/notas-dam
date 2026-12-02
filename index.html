@@ -270,6 +270,14 @@
     const DIA_MS = 86400000;
     const GRAD = Math.PI / 180;
     const TEXTURAS = "https://cdn.jsdelivr.net/gh/mrdoob/three.js@r170/examples/textures/planets/";
+    // Fotos reales del resto de planetas: mapas de Solar System Scope (CC BY 4.0) hechos con imágenes
+    // de las sondas de la NASA (Messenger, Viking, Cassini, Voyager). Se carga una versión fija (commit)
+    // para que no cambien aunque se actualice el repositorio de donde salen.
+    const TEXTURAS_PLANETAS = "https://cdn.jsdelivr.net/gh/SoumyaEXE/3d-Solar-System-ThreeJS@0d305aec31db5328c66a6d3e66da444dce8bc6dc/public/textures/";
+    // Venus no está: su foto es el suelo visto por radar, pero desde el espacio solo se ven sus nubes,
+    // así que se sigue dibujando por código. Si una foto no carga (sin internet), se usa el dibujo por código.
+    const FOTOS_PLANETAS = { Mercurio: "mercury.jpg", Marte: "mars.jpg", "Júpiter": "jupiter.jpg",
+                             Saturno: "saturn.jpg", Urano: "uranus.jpg", Neptuno: "neptune.jpg" };
 
     // Distancia real (UA) -> distancia en la escena
     function escalaDistancia(ua) { return 30 + 75 * Math.sqrt(ua); }
@@ -592,6 +600,36 @@
       return h;
     }
 
+    // Grietas largas en arco (como las "lineae" de Europa): trozos de círculos máximos de la esfera.
+    // Cada grieta tiene un plano (normal n), un centro c sobre ese círculo y lo larga que es (lim).
+    function crearLineas(semilla, cantidad) {
+      const azar = crearAzar(semilla), lista = [];
+      const alAzar = function () { const z = azar() * 2 - 1, a = azar() * Math.PI * 2, r = Math.sqrt(1 - z * z); return [r * Math.cos(a), z, r * Math.sin(a)]; };
+      for (let i = 0; i < cantidad; i++) {
+        const n = alAzar(), c = alAzar(), k = c[0] * n[0] + c[1] * n[1] + c[2] * n[2];
+        c[0] -= k * n[0]; c[1] -= k * n[1]; c[2] -= k * n[2];              // el centro tiene que estar sobre el círculo
+        const lc = Math.hypot(c[0], c[1], c[2]) || 1;
+        const grande = azar() < 0.3;
+        lista.push({ x: n[0], y: n[1], z: n[2], cx: c[0] / lc, cy: c[1] / lc, cz: c[2] / lc,
+          lim: Math.cos((grande ? 0.8 : 0.25) + azar() * (grande ? 1.2 : 0.6)),
+          w: (grande ? 0.004 : 0.0022) + azar() * 0.003, a: 0.45 + azar() * 0.45 });
+      }
+      return lista;
+    }
+    // Devuelve de 0 a 1 cuánto hay de grieta en el punto (x, y, z)
+    function intensidadLineas(lista, x, y, z, desvio) {
+      let v = 0;
+      for (let i = 0; i < lista.length; i++) {
+        const l = lista[i];
+        const d = Math.abs(x * l.x + y * l.y + z * l.z + desvio);
+        if (d > l.w) continue;
+        if (x * l.cx + y * l.cy + z * l.cz < l.lim) continue;
+        const borde = d / l.w;                                              // 0 en el centro de la grieta, 1 en el borde
+        v = Math.max(v, l.a * (borde < 0.45 ? 1 : suave(1, 0.45, borde)) * (0.8 + 0.2 * Math.cos(borde * 9)));
+      }
+      return v;
+    }
+
     // Genera una textura recorriendo cada píxel y calculando su punto en la esfera,
     // con el mismo reparto que usa Three.js en SphereGeometry (así no hay costuras)
     function generarMapa(ancho, alto, fn, conRelieve) {
@@ -656,12 +694,22 @@
       })() },
 
       Venus: { ancho: 1024, fn: (function () {
-        const r1 = crearRuido(21), r2 = crearRuido(22);
+        const r1 = crearRuido(21), r2 = crearRuido(22), r3 = crearRuido(23);
         return function (x, y, z, o) {
+          // en luz visible Venus es casi lisa y de color crema: solo se ven las nubes.
+          // Los vientos (≈ 360 km/h) estiran las nubes a lo largo de los paralelos y, como en el
+          // ecuador van más rápido, las bandas se doblan en forma de "Y" tumbada.
           const w = fbm(r2, x * 2, y * 2, z * 2, 4);
-          const n = fbm(r1, x * 1.4 + w * 1.3, y * 4.5 + w * 1.6, z * 1.4 + w * 1.3, 6);
-          pinta(o, [196, 150, 88], [246, 226, 178], suave(-0.45, 0.45, n));
-          mezclaCon(o, [170, 120, 70], suave(0.15, 0.5, -w) * 0.35);
+          const giro = Math.abs(y) * 2.6 + w * 0.7;                          // cuánto se adelanta cada latitud
+          const c = Math.cos(giro), s = Math.sin(giro);
+          const xr = x * c - z * s, zr = x * s + z * c;
+          const n = fbm(r1, xr * 1.6, y * 3.6, zr * 1.6, 6);                 // ruido estirado: franjas de nubes
+          const fino = fbm(r3, xr * 4, y * 9, zr * 4, 4);
+          pinta(o, [228, 206, 160], [250, 240, 216], suave(-0.6, 0.6, n));
+          mezclaCon(o, [200, 168, 120], suave(0.15, 0.6, -n - fino * 0.3) * 0.28);  // franjas oscuras
+          mezclaCon(o, [255, 251, 238], suave(0.3, 0.6, fino) * 0.22);
+          mezclaCon(o, [246, 238, 216], suave(0.55, 0.82, Math.abs(y)) * 0.55);       // collar polar claro
+          mezclaCon(o, [210, 186, 146], suave(0.9, 0.98, Math.abs(y)) * 0.35);        // vórtice en cada polo
         };
       })() },
 
@@ -792,45 +840,72 @@
       })() },
       Fobos: { ancho: 256, relieve: true, fn: rocoso([118, 104, 94], 111, 60, 0.3, 0.35) },
       Deimos: { ancho: 256, relieve: true, fn: rocoso([150, 135, 118], 112, 40, 0.2, 0.25) },
-      Ío: { ancho: 512, fn: (function () {
+      Ío: { ancho: 1024, fn: (function () {
         const r1 = crearRuido(121), r2 = crearRuido(122), r3 = crearRuido(123);
+        // calderas volcánicas: pocas grandes y muchas pequeñas; las 4 primeras lanzan penachos
+        // que dejan un anillo rojo de azufre alrededor (como el volcán Pele)
+        const volcanes = crearCrateres(124, 55, 0.018, 0.075);
+        volcanes.forEach(function (v, i) { v.pluma = i < 4; v.lim2 = Math.pow(v.r * (v.pluma ? 7.5 : 2.6), 2); });
         return function (x, y, z, o) {
-          const n = fbm(r1, x * 2.5, y * 2.5, z * 2.5, 5), m = fbm(r2, x * 4, y * 4, z * 4, 4);
-          pinta(o, [214, 176, 64], [238, 224, 130], suave(-0.3, 0.3, n));
-          mezclaCon(o, [204, 120, 40], suave(0.15, 0.35, m) * 0.8);
-          mezclaCon(o, [245, 242, 215], suave(0.2, 0.4, -m) * 0.6);
-          const v = r3(x * 9, y * 9, z * 9);                                   // volcanes
-          mezclaCon(o, [40, 26, 14], suave(0.62, 0.72, v));
-          mezclaCon(o, [190, 70, 30], suave(0.48, 0.62, v) * suave(0.75, 0.62, v));
-          mezclaCon(o, [150, 120, 90], suave(0.75, 0.95, Math.abs(y)) * 0.5);
+          const n = fbm(r1, x * 2.2, y * 2.2, z * 2.2, 6), m = fbm(r2, x * 4.5, y * 4.5, z * 4.5, 5);
+          pinta(o, [206, 160, 70], [240, 220, 132], suave(-0.35, 0.35, n));          // azufre amarillo
+          mezclaCon(o, [236, 234, 206], suave(0.12, 0.4, m) * 0.55);                  // escarcha de SO₂ blanquecina
+          mezclaCon(o, [176, 146, 80], suave(0.2, 0.45, -m) * 0.35);                  // llanuras ocre verdoso
+          mezclaCon(o, [222, 136, 58], suave(0.2, 0.45, n) * 0.5);                    // zonas anaranjadas
+          mezclaCon(o, [138, 86, 52], suave(0.55, 0.92, Math.abs(y)) * (0.6 + n * 0.3));  // polos pardo rojizos
+          const irregular = r3(x * 14, y * 14, z * 14) * 0.5 + r3(x * 40, y * 40, z * 40) * 0.2;
+          for (let i = 0; i < volcanes.length; i++) {
+            const v = volcanes[i], dx = x - v.x, dy = y - v.y, dz = z - v.z, d2 = dx * dx + dy * dy + dz * dz;
+            if (d2 > v.lim2) continue;
+            const d = Math.sqrt(d2) / v.r + irregular;
+            if (v.pluma) mezclaCon(o, [196, 82, 42], suave(1.4, 0.3, Math.abs(d - 5.2)) * 0.6);
+            mezclaCon(o, [122, 72, 38], suave(2.4, 1.3, d) * 0.55);                  // halo oscuro de lava enfriada
+            mezclaCon(o, [34, 22, 16], suave(1.05, 0.65, d));                         // caldera de lava negra
+            if (v.fresco) mezclaCon(o, [255, 128, 40], suave(0.4, 0.1, d) * 0.85);    // lava todavía caliente
+          }
         };
       })() },
-      Europa: { ancho: 512, fn: (function () {
-        const r1 = crearRuido(131), r2 = crearRuido(132), r3 = crearRuido(133), r4 = crearRuido(134);
+      Europa: { ancho: 1024, fn: (function () {
+        const r1 = crearRuido(131), r2 = crearRuido(132), r3 = crearRuido(133);
+        const lineas = crearLineas(134, 110);
         return function (x, y, z, o) {
-          const n = fbm(r1, x * 2, y * 2, z * 2, 4);
-          pinta(o, [218, 206, 186], [240, 236, 226], suave(-0.3, 0.3, n));
-          const g1 = 1 - Math.abs(r2(x * 3, y * 3, z * 3)), g2 = 1 - Math.abs(r3(x * 5.5, y * 5.5, z * 5.5)), g3 = 1 - Math.abs(r4(x * 9, y * 9, z * 9));
-          mezclaCon(o, [150, 92, 58], Math.max(suave(0.95, 0.99, g1), suave(0.96, 0.995, g2) * 0.8, suave(0.97, 0.995, g3) * 0.6));
-          mezclaCon(o, [175, 130, 95], suave(0.2, 0.4, n) * 0.35);
+          const n = fbm(r1, x * 2, y * 2, z * 2, 5), caos = fbm(r2, x * 3.5, y * 3.5, z * 3.5, 5);
+          pinta(o, [212, 202, 184], [242, 238, 230], suave(-0.35, 0.35, n));
+          mezclaCon(o, [180, 132, 96], suave(-0.3, 0.9, x) * 0.3);                    // cara de atrás más rojiza
+          mezclaCon(o, [160, 114, 80], suave(0.18, 0.5, caos) * 0.45);                // terreno caótico (hielo roto)
+          // grietas: bordes claros con un surco pardo en medio, ligeramente onduladas
+          mezclaCon(o, [138, 84, 52], intensidadLineas(lineas, x, y, z, r3(x * 6, y * 6, z * 6) * 0.004));
         };
       })() },
       Ganímedes: { ancho: 512, relieve: true, fn: (function () {
-        const roca = rocoso([150, 140, 128], 141, 90, 0.15, 0.15), r = crearRuido(142), r2 = crearRuido(143);
+        const roca = rocoso([150, 140, 128], 141, 90, 0.12, 0.15), r = crearRuido(142), r2 = crearRuido(143);
+        const rayos = crearCrateres(144, 22, 0.01, 0.03);                             // cráteres jóvenes con rayos
         return function (x, y, z, o) {
           roca(x, y, z, o);
           const zonas = fbm(r, x * 1.6, y * 1.6, z * 1.6, 5);
-          brillo(o, zonas > 0.02 ? 0.62 : 1.08);
-          const surcos = 1 - Math.abs(r2(x * 14, y * 14, z * 14));
-          if (zonas <= 0.02) brillo(o, 1 - suave(0.9, 0.99, surcos) * 0.2);
-          mezclaCon(o, [228, 228, 230], suave(0.8, 0.95, Math.abs(y)) * 0.5);
+          const oscuro = suave(-0.12, 0.18, zonas);                                    // regiones antiguas (Galileo Regio)
+          brillo(o, 1.08 - oscuro * 0.36);
+          mezclaCon(o, [110, 96, 80], oscuro * 0.25);
+          // terreno claro lleno de surcos paralelos
+          const surcos = 1 - Math.abs(r2(x * 11 + zonas * 3, y * 11, z * 11 + zonas * 3));
+          brillo(o, 1 - suave(0.86, 0.99, surcos) * 0.2 * (1 - oscuro));
+          for (let i = 0; i < rayos.length; i++) {
+            const c = rayos[i], dx = x - c.x, dy = y - c.y, dz = z - c.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz) / c.r;
+            if (d < 4) mezclaCon(o, [236, 236, 232], suave(4, 0.8, d) * 0.55);
+          }
+          mezclaCon(o, [224, 228, 234], suave(0.68, 0.9, Math.abs(y)) * 0.55);          // escarcha en los polos
         };
       })() },
       Calisto: { ancho: 512, relieve: true, fn: (function () {
-        const roca = rocoso([92, 82, 72], 151, 320, 0.2, 0.12), cr = crearCrateres(152, 120, 0.01, 0.03);
+        const roca = rocoso([88, 78, 68], 151, 320, 0.2, 0.12), manchas = crearCrateres(152, 420, 0.006, 0.022);
+        const valhalla = [0.8, 0.25, 0.55], lv = Math.hypot(0.8, 0.25, 0.55);        // la gran cuenca de impacto Valhalla
         return function (x, y, z, o) {
           roca(x, y, z, o);
-          mezclaCon(o, [222, 218, 210], suave(0.0, -0.4, relieveCrateres(cr, x, y, z)) * 0.8);
+          // miles de cráteres pequeños con el fondo de hielo brillante
+          mezclaCon(o, [222, 218, 210], suave(0.0, -0.4, relieveCrateres(manchas, x, y, z)) * 0.8);
+          const ang = Math.acos(limitar((x * valhalla[0] + y * valhalla[1] + z * valhalla[2]) / lv, -1, 1));
+          mezclaCon(o, [196, 188, 172], suave(0.16, 0.05, ang) * 0.75);                 // centro claro
+          mezclaCon(o, [150, 140, 124], suave(0.55, 0.2, ang) * suave(0.55, 1, Math.cos(ang * 70)) * 0.45);  // anillos
         };
       })() },
       Mimas: { ancho: 256, relieve: true, fn: (function () {
@@ -855,11 +930,15 @@
       Dione: { ancho: 256, relieve: true, fn: rocoso([196, 196, 196], 191, 100, 0.14, 0.15) },
       Rea: { ancho: 256, relieve: true, fn: rocoso([190, 184, 176], 201, 140, 0.14, 0.15) },
       Titán: { ancho: 512, fn: (function () {
-        const r1 = crearRuido(211);
+        const r1 = crearRuido(211), r2 = crearRuido(212);
         return function (x, y, z, o) {
-          const n = fbm(r1, x * 1.5, y * 4, z * 1.5, 4);
-          pinta(o, [196, 130, 48], [228, 168, 78], suave(-0.4, 0.4, n));
-          mezclaCon(o, [150, 110, 60], suave(0.75, 0.95, Math.abs(y)) * 0.4);
+          // casi todo es niebla naranja; debajo se adivinan los campos de dunas oscuras del ecuador
+          const n = fbm(r1, x * 1.5, y * 4, z * 1.5, 4), suelo = fbm(r2, x * 2.5, y * 2.5, z * 2.5, 5);
+          pinta(o, [198, 134, 54], [228, 168, 80], suave(-0.4, 0.4, n));
+          mezclaCon(o, [146, 94, 44], suave(0.02, 0.3, -suelo) * suave(0.45, 0.15, Math.abs(y)) * 0.35);
+          mezclaCon(o, [236, 186, 104], suave(0.15, 0.4, suelo) * 0.18);
+          mezclaCon(o, [128, 90, 56], suave(0.7, 0.9, y) * 0.5);                      // "capucha" oscura del polo norte
+          mezclaCon(o, [150, 110, 60], suave(0.75, 0.95, -y) * 0.3);
         };
       })() },
       Jápeto: { ancho: 256, relieve: true, fn: (function () {
@@ -885,14 +964,19 @@
       Oberón: { ancho: 256, relieve: true, fn: rocoso([150, 136, 126], 271, 160, 0.16, 0.15) },
       Proteo: { ancho: 256, relieve: true, fn: rocoso([110, 108, 106], 281, 80, 0.2, 0.25) },
       Tritón: { ancho: 512, fn: (function () {
-        const r1 = crearRuido(291), r2 = crearRuido(292);
+        const r1 = crearRuido(291), r2 = crearRuido(292), r3 = crearRuido(293);
         return function (x, y, z, o) {
           const n = fbm(r1, x * 2, y * 2, z * 2, 4);
-          const celdas = Math.abs(r2(x * 12, y * 12, z * 12));                // "piel de melón"
-          pinta(o, [196, 176, 168], [226, 210, 200], suave(-0.3, 0.3, n));
-          brillo(o, 0.9 + celdas * 0.18);
-          mezclaCon(o, [240, 220, 212], suave(-0.2, -0.5, y + n * 0.2));    // casquete polar rosado
-          mezclaCon(o, [120, 100, 95], suave(0.35, 0.55, n) * 0.4);
+          // "piel de melón": hoyos redondeados separados por crestas
+          const celdas = 1 - Math.abs(r2(x * 13, y * 13, z * 13)) - Math.abs(r2(x * 26 + 5, y * 26, z * 26)) * 0.5;
+          pinta(o, [178, 168, 150], [214, 204, 186], suave(-0.3, 0.3, n));
+          brillo(o, 0.86 + suave(0.5, 1.2, celdas) * 0.22);
+          const casquete = suave(-0.05, -0.3, y + n * 0.25);                          // casquete polar sur de nitrógeno
+          mezclaCon(o, [242, 222, 214], casquete);
+          // vetas oscuras de los géiseres, todas inclinadas hacia el mismo lado por el viento
+          const veta = fbm(r3, x * 9 + y * 6, y * 2.5, z * 9 + y * 6, 4);
+          mezclaCon(o, [116, 92, 88], casquete * suave(0.28, 0.45, veta) * 0.75);
+          mezclaCon(o, [120, 104, 96], suave(0.35, 0.55, n) * (1 - casquete) * 0.4);
         };
       })() },
       Nereida: { ancho: 256, relieve: true, fn: rocoso([150, 146, 140], 301, 50, 0.15, 0.2) }
@@ -968,13 +1052,18 @@
         gl_Position = projectionMatrix * viewMatrix * m;
       }`;
     const ATMOS_FRAGMENT = `
-      uniform vec3 uColor; uniform float uFuerza;
+      uniform vec3 uColor; uniform float uFuerza; uniform float uLimbo;
       varying vec3 vNormal; varying vec3 vMundo;
       void main(){
         vec3 N = normalize(vNormal);
         vec3 V = normalize(cameraPosition - vMundo);
         vec3 L = normalize(-vMundo);                       // el Sol está en el origen
-        float borde = pow(1.0 - max(dot(N, V), 0.0), 2.6);
+        // el brillo es máximo justo sobre el borde del planeta (uLimbo) y se apaga suave hacia fuera,
+        // así la capa de atmósfera no se ve como un anillo con el borde cortado
+        float d = max(dot(N, V), 0.0);
+        float fuera = smoothstep(0.0, uLimbo, d);
+        // (cerca del borde de una esfera el ángulo cambia muy rápido en pocos píxeles: por eso se eleva al cubo)
+        float borde = 1.9 * pow(1.0 - d, 3.2) * fuera * fuera * fuera;
         float dia = smoothstep(-0.35, 0.5, dot(N, L));
         gl_FragColor = vec4(uColor * borde * dia * uFuerza, 1.0);
       }`;
@@ -1132,7 +1221,8 @@
 
     function crearAtmosfera(radio, datos) {
       const m = new THREE.Mesh(new THREE.SphereGeometry(radio * datos.grosor, 64, 48), new THREE.ShaderMaterial({
-        uniforms: { uColor: { value: new THREE.Color(datos.color) }, uFuerza: { value: datos.fuerza } },
+        uniforms: { uColor: { value: new THREE.Color(datos.color) }, uFuerza: { value: datos.fuerza },
+                    uLimbo: { value: Math.sqrt(1 - 1 / (datos.grosor * datos.grosor)) } },   // dónde cae el borde del planeta
         vertexShader: ATMOS_VERTEX, fragmentShader: ATMOS_FRAGMENT,
         blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
       return m;
@@ -1214,6 +1304,14 @@
       return m;
     }
 
+    // Material con la foto real del planeta. En los rocosos la misma foto sirve de relieve:
+    // las zonas claras salen un poco hacia fuera y así se notan cráteres, volcanes y cañones.
+    function materialFoto(p, foto) {
+      const rocoso = p.nombre === "Mercurio" || p.nombre === "Marte";
+      return new THREE.MeshStandardMaterial({ map: foto, roughness: rocoso ? 1 : 0.9, metalness: 0,
+        bumpMap: rocoso ? foto : null, bumpScale: p.nombre === "Mercurio" ? 1.6 : 0.9 });
+    }
+
     function crearPlaneta(p, fotos) {
       p.grupo = new THREE.Group();
       scene.add(p.grupo);
@@ -1222,7 +1320,10 @@
       p.grupo.add(p.ejeGrupo);
 
       const segmentos = p.radio > 5 ? 128 : 96;
-      const material = p.nombre === "Tierra" ? materialTierra(fotos) : materialSuperficie(DISENOS[p.nombre], p.anillos || p.radio > 5 ? 0.9 : 0.95, 1.5);
+      const foto = fotos.planetas && fotos.planetas[p.nombre];
+      const material = p.nombre === "Tierra" ? materialTierra(fotos)
+                     : foto ? materialFoto(p, foto)
+                     : materialSuperficie(DISENOS[p.nombre], p.anillos || p.radio > 5 ? 0.9 : 0.95, 1.5);
       p.malla = new THREE.Mesh(new THREE.SphereGeometry(p.radio, segmentos, segmentos * 3 / 4), material);
       p.ejeGrupo.add(p.malla);
 
@@ -2250,10 +2351,10 @@
       return new Promise(function (r) { setTimeout(r, 0); });   // deja que el navegador pinte la barra
     }
 
-    function cargarFoto(nombre, esColor) {
+    function cargarFoto(nombre, esColor, carpeta) {
       return new Promise(function (resolver) {
         const temporizador = setTimeout(function () { resolver(null); }, 20000);
-        new THREE.TextureLoader().load(TEXTURAS + nombre, function (tex) {
+        new THREE.TextureLoader().load((carpeta || TEXTURAS) + nombre, function (tex) {
           clearTimeout(temporizador);
           if (esColor) tex.colorSpace = THREE.SRGBColorSpace;
           tex.anisotropy = 8;
@@ -2263,15 +2364,20 @@
     }
 
     async function iniciar() {
-      await avisoCarga("Descargando fotos reales de la Tierra y la Luna…", 0.05);
+      await avisoCarga("Descargando fotos reales de los planetas…", 0.05);
       const fotosPromesa = Promise.all([
         cargarFoto("earth_atmos_2048.jpg", true), cargarFoto("earth_specular_2048.jpg"), cargarFoto("earth_normal_2048.jpg"),
         cargarFoto("earth_lights_2048.png", true), cargarFoto("earth_clouds_1024.png", true), cargarFoto("moon_1024.jpg", true)]);
+      const nombresConFoto = Object.keys(FOTOS_PLANETAS);
+      const fotosPlanetasPromesa = Promise.all(nombresConFoto.map(function (n) {
+        return cargarFoto(FOTOS_PLANETAS[n], true, TEXTURAS_PLANETAS);
+      }));
 
       crearEstrellas();
       crearSol();
       const fotosLista = await fotosPromesa;
-      const fotos = { dia: fotosLista[0], especular: fotosLista[1], normal: fotosLista[2], luces: fotosLista[3], nubes: fotosLista[4], luna: fotosLista[5] };
+      const fotos = { dia: fotosLista[0], especular: fotosLista[1], normal: fotosLista[2], luces: fotosLista[3], nubes: fotosLista[4], luna: fotosLista[5], planetas: {} };
+      (await fotosPlanetasPromesa).forEach(function (tex, i) { if (tex) fotos.planetas[nombresConFoto[i]] = tex; });
 
       for (let i = 0; i < PLANETAS.length; i++) {
         await avisoCarga("Pintando " + PLANETAS[i].nombre + " y sus lunas…", 0.15 + 0.75 * i / PLANETAS.length);
